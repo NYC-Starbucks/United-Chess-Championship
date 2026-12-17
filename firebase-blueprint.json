@@ -1,0 +1,260 @@
+{
+  "entities": {
+    "LeagueConfig": {
+      "title": "LeagueConfig",
+      "description": "Season configuration, active matchweek, weekly honours, and YouTube broadcast link for UCC 2027.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "season": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "currentWeek": { "type": "integer" },
+        "totalWeeks": { "type": "integer" },
+        "seasonStarted": { "type": "boolean" },
+        "youtubeChannelUrl": { "type": "string", "minLength": 0, "maxLength": 300, "pattern": "^(|https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/.*)$" },
+        "playerOfWeekId": { "type": "string", "maxLength": 64 },
+        "playerOfWeekNote": { "type": "string", "maxLength": 400 },
+        "teamOfWeekBoard1Id": { "type": "string", "maxLength": 64 },
+        "teamOfWeekBoard2Id": { "type": "string", "maxLength": 64 },
+        "teamOfWeekBoard3Id": { "type": "string", "maxLength": 64 },
+        "teamOfWeekNote": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "season", "currentWeek", "totalWeeks", "seasonStarted", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Competing UCC franchise assigned to Christchurch or Malvern Shield.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortCode": { "type": "string", "minLength": 2, "maxLength": 6 },
+        "shield": { "type": "string", "enum": ["Christchurch", "Malvern"] },
+        "primaryColor": { "type": "string", "maxLength": 16, "pattern": "^#[0-9a-fA-F]{3,8}$" },
+        "secondaryColor": { "type": "string", "maxLength": 16, "pattern": "^#[0-9a-fA-F]{3,8}$" },
+        "captainPlayerId": { "type": "string", "maxLength": 64 },
+        "foundedYear": { "type": "integer" },
+        "motto": { "type": "string", "maxLength": 160 },
+        "logoUrl": { "type": "string", "maxLength": 300 },
+        "seedOrder": { "type": "integer" }
+      },
+      "required": ["id", "name", "shortCode", "shield", "primaryColor", "secondaryColor", "seedOrder"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Registered UCC squad player assigned to Board 1, 2, 3, or Reserve (4) with K=20 Elo metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "board": { "type": "integer" },
+        "initialRating": { "type": "integer" },
+        "rating": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "handle": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "name", "teamId", "board", "initialRating", "rating", "active"]
+    },
+    "Fixture": {
+      "title": "Fixture",
+      "description": "Weekly 3-board rapid fixture or knockout tie with rolling lineup assignments and board scores.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "week": { "type": "integer" },
+        "stage": { "type": "string", "enum": ["league", "semi-final", "final", "bronze-final"] },
+        "homeTeamId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "awayTeamId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "homeBoard1Id": { "type": "string", "maxLength": 64 },
+        "homeBoard2Id": { "type": "string", "maxLength": 64 },
+        "homeBoard3Id": { "type": "string", "maxLength": 64 },
+        "awayBoard1Id": { "type": "string", "maxLength": 64 },
+        "awayBoard2Id": { "type": "string", "maxLength": 64 },
+        "awayBoard3Id": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["upcoming", "completed", "postponed"] },
+        "deadlineText": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "platform": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "homeBoard1Score": { "type": "number" },
+        "homeBoard2Score": { "type": "number" },
+        "homeBoard3Score": { "type": "number" },
+        "awayBoard1Score": { "type": "number" },
+        "awayBoard2Score": { "type": "number" },
+        "awayBoard3Score": { "type": "number" },
+        "board1GameUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://(www\\.)?(chess\\.com|([a-z0-9-]+\\.)?lichess\\.org)/.*)$"
+        },
+        "board2GameUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://(www\\.)?(chess\\.com|([a-z0-9-]+\\.)?lichess\\.org)/.*)$"
+        },
+        "board3GameUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^(|https://(www\\.)?(chess\\.com|([a-z0-9-]+\\.)?lichess\\.org)/.*)$"
+        },
+        "replayWinnerTeamId": { "type": "string", "maxLength": 64 },
+        "tiebreakFormat": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "week", "stage", "homeTeamId", "awayTeamId", "status", "deadlineText", "platform"]
+    },
+    "PastSeason": {
+      "title": "PastSeason",
+      "description": "Historical UCC archive summary including champions, shield winners, and final tables.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "year": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "champion": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "runnerUp": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "thirdPlace": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "plateWinner": { "type": "string", "maxLength": 80 },
+        "christchurchShieldWinner": { "type": "string", "maxLength": 80 },
+        "malvernShieldWinner": { "type": "string", "maxLength": 80 },
+        "oxfordShieldWinner": { "type": "string", "maxLength": 80 },
+        "finalScore": { "type": "string", "maxLength": 32 },
+        "bronzeScore": { "type": "string", "maxLength": 32 },
+        "playerOfTournament": { "type": "string", "maxLength": 120 },
+        "highlights": { "type": "array" },
+        "standings": { "type": "array" }
+      },
+      "required": ["id", "year", "title", "champion", "runnerUp", "thirdPlace"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Player or full squad entry submitted by a signed-in participant for Host Desk review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["team", "player"] },
+        "applicantName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "firstName": { "type": "string", "maxLength": 40 },
+        "surname": { "type": "string", "maxLength": 40 },
+        "chessComUsername": { "type": "string", "maxLength": 60 },
+        "lichessUsername": { "type": "string", "maxLength": 60 },
+        "mainPlatform": { "type": "string", "enum": ["Chess.com", "Lichess"] },
+        "playedIn2026": { "type": "string", "enum": ["Yes", "No"] },
+        "teamPreference2026": { "type": "string", "maxLength": 60 },
+        "suggestions": { "type": "string", "maxLength": 600 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "preferredShield": { "type": "string", "enum": ["Christchurch", "Malvern", "Any"] },
+        "preferredBoard": { "type": "string", "enum": ["Board 1", "Board 2", "Board 3", "Reserve", "Full Squad"] },
+        "platformHandle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "estimatedRating": { "type": "integer" },
+        "contactPhone": { "type": "string", "maxLength": 32 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "ownerUid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "ownerEmail": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["pending", "reviewed", "approved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "type",
+        "applicantName",
+        "preferredShield",
+        "preferredBoard",
+        "platformHandle",
+        "contactEmail",
+        "ownerUid",
+        "status",
+        "createdAt"
+      ]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Official UCC editorial news dispatch or matchweek recap.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Matchweek Review", "Official Notice", "Player Spotlight", "Knockout Watch"] },
+        "week": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 320 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 4000 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "publishedDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "featured": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "week", "summary", "body", "authorName", "publishedDate", "featured"]
+    },
+    "VideoUpdate": {
+      "title": "VideoUpdate",
+      "description": "Official UCC YouTube update or weekly review link.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "week": { "type": "integer" },
+        "category": { "type": "string", "enum": ["Weekly Review", "Match Highlights", "Rating & TPR Breakdown", "Tournament Preview"] },
+        "youtubeUrl": { "type": "string", "minLength": 12, "maxLength": 300, "pattern": "^https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/.*$" },
+        "duration": { "type": "string", "maxLength": 16 },
+        "summary": { "type": "string", "maxLength": 320 },
+        "publishedDate": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "week", "category", "youtubeUrl", "publishedDate"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Tournament Host Desk administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 6, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/leagues/{leagueId}": {
+      "schema": { "$ref": "#/entities/LeagueConfig" },
+      "description": "Season configuration and weekly honours for UCC 2027."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Competing UCC teams and shield assignments."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "UCC squad players with board slot and Elo ratings."
+    },
+    "/fixtures/{fixtureId}": {
+      "schema": { "$ref": "#/entities/Fixture" },
+      "description": "14-week double round-robin fixtures and knockout ties."
+    },
+    "/pastSeasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/PastSeason" },
+      "description": "Historical UCC 2025 and 2026 season reviews and standings."
+    },
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "PII-protected squad and player registrations owned by applicant or read by admin."
+    },
+    "/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Official UCC news dispatches and matchweek previews."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoUpdate" },
+      "description": "Official UCC YouTube weekly updates and reviews."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin directory used by Firestore security rules."
+    }
+  }
+}

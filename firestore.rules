@@ -1,0 +1,406 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerUid) {
+      return isVerifiedUser() && ownerUid is string && request.auth.uid == ownerUid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'njenjesichulu08@gmail.com'
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (
+        (data[key] is int || data[key] is float) &&
+        data[key] >= minVal &&
+        data[key] <= maxVal
+      );
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Synchronicity with firebase-blueprint.json)
+    // =========================================================================
+    function isValidLeagueConfig(data) {
+      return data.keys().hasAll(['id', 'name', 'season', 'currentWeek', 'totalWeeks', 'seasonStarted', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'name', 'season', 'subtitle', 'currentWeek', 'totalWeeks',
+          'seasonStarted', 'youtubeChannelUrl', 'playerOfWeekId', 'playerOfWeekNote',
+          'teamOfWeekBoard1Id', 'teamOfWeekBoard2Id', 'teamOfWeekBoard3Id',
+          'teamOfWeekNote', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.season is string && data.season.size() >= 4 && data.season.size() <= 16
+        && isOptString(data, 'subtitle', 160)
+        && data.currentWeek is int && data.currentWeek >= 1 && data.currentWeek <= 20
+        && data.totalWeeks is int && data.totalWeeks >= 1 && data.totalWeeks <= 20
+        && data.seasonStarted is bool
+        && (!( 'youtubeChannelUrl' in data ) || (
+          data.youtubeChannelUrl is string &&
+          data.youtubeChannelUrl.size() <= 300 &&
+          data.youtubeChannelUrl.matches('^(|https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/.*)$')
+        ))
+        && isOptString(data, 'playerOfWeekId', 64)
+        && isOptString(data, 'playerOfWeekNote', 400)
+        && isOptString(data, 'teamOfWeekBoard1Id', 64)
+        && isOptString(data, 'teamOfWeekBoard2Id', 64)
+        && isOptString(data, 'teamOfWeekBoard3Id', 64)
+        && isOptString(data, 'teamOfWeekNote', 400)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['id', 'name', 'shortCode', 'shield', 'primaryColor', 'secondaryColor', 'seedOrder'])
+        && data.keys().hasOnly([
+          'id', 'name', 'shortCode', 'shield', 'primaryColor', 'secondaryColor',
+          'captainPlayerId', 'foundedYear', 'motto', 'logoUrl', 'seedOrder'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.shortCode is string && data.shortCode.size() >= 2 && data.shortCode.size() <= 6
+        && data.shield in ['Christchurch', 'Malvern']
+        && data.primaryColor is string && data.primaryColor.size() <= 16 && data.primaryColor.matches('^#[0-9a-fA-F]{3,8}$')
+        && data.secondaryColor is string && data.secondaryColor.size() <= 16 && data.secondaryColor.matches('^#[0-9a-fA-F]{3,8}$')
+        && isOptString(data, 'captainPlayerId', 64)
+        && isOptNumber(data, 'foundedYear', 1900, 2100)
+        && isOptString(data, 'motto', 160)
+        && isOptString(data, 'logoUrl', 300)
+        && data.seedOrder is int && data.seedOrder >= 1 && data.seedOrder <= 32;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll(['id', 'name', 'teamId', 'board', 'initialRating', 'rating', 'active'])
+        && data.keys().hasOnly(['id', 'name', 'teamId', 'board', 'initialRating', 'rating', 'active', 'handle'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && isValidId(data.teamId)
+        && data.board is int && data.board >= 1 && data.board <= 4
+        && data.initialRating is int && data.initialRating >= 400 && data.initialRating <= 3500
+        && data.rating is int && data.rating >= 400 && data.rating <= 3500
+        && data.active is bool
+        && isOptString(data, 'handle', 60);
+    }
+
+    function isOptGameUrl(data, key) {
+      return !(key in data) || (
+        data[key] is string &&
+        data[key].size() <= 300 &&
+        data[key].matches('^(|https://(www\\.)?(chess\\.com|([a-z0-9-]+\\.)?lichess\\.org)/.*)$')
+      );
+    }
+
+    function isValidFixture(data) {
+      return data.keys().hasAll(['id', 'week', 'stage', 'homeTeamId', 'awayTeamId', 'status', 'deadlineText', 'platform'])
+        && data.keys().hasOnly([
+          'id', 'week', 'stage', 'homeTeamId', 'awayTeamId',
+          'homeBoard1Id', 'homeBoard2Id', 'homeBoard3Id',
+          'awayBoard1Id', 'awayBoard2Id', 'awayBoard3Id',
+          'status', 'deadlineText', 'platform',
+          'homeBoard1Score', 'homeBoard2Score', 'homeBoard3Score',
+          'awayBoard1Score', 'awayBoard2Score', 'awayBoard3Score',
+          'board1GameUrl', 'board2GameUrl', 'board3GameUrl',
+          'replayWinnerTeamId', 'tiebreakFormat', 'notes', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.week is int && data.week >= 1 && data.week <= 20
+        && data.stage in ['league', 'semi-final', 'final', 'bronze-final']
+        && isValidId(data.homeTeamId)
+        && isValidId(data.awayTeamId)
+        && isOptString(data, 'homeBoard1Id', 64)
+        && isOptString(data, 'homeBoard2Id', 64)
+        && isOptString(data, 'homeBoard3Id', 64)
+        && isOptString(data, 'awayBoard1Id', 64)
+        && isOptString(data, 'awayBoard2Id', 64)
+        && isOptString(data, 'awayBoard3Id', 64)
+        && data.status in ['upcoming', 'completed', 'postponed']
+        && data.deadlineText is string && data.deadlineText.size() >= 2 && data.deadlineText.size() <= 80
+        && data.platform is string && data.platform.size() >= 2 && data.platform.size() <= 80
+        && isOptNumber(data, 'homeBoard1Score', 0, 4)
+        && isOptNumber(data, 'homeBoard2Score', 0, 4)
+        && isOptNumber(data, 'homeBoard3Score', 0, 4)
+        && isOptNumber(data, 'awayBoard1Score', 0, 4)
+        && isOptNumber(data, 'awayBoard2Score', 0, 4)
+        && isOptNumber(data, 'awayBoard3Score', 0, 4)
+        && isOptGameUrl(data, 'board1GameUrl')
+        && isOptGameUrl(data, 'board2GameUrl')
+        && isOptGameUrl(data, 'board3GameUrl')
+        && isOptString(data, 'replayWinnerTeamId', 64)
+        && isOptString(data, 'tiebreakFormat', 80)
+        && isOptString(data, 'notes', 400)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidPastSeason(data) {
+      return data.keys().hasAll(['id', 'year', 'title', 'champion', 'runnerUp', 'thirdPlace'])
+        && data.keys().hasOnly([
+          'id', 'year', 'title', 'champion', 'runnerUp', 'thirdPlace',
+          'plateWinner', 'christchurchShieldWinner', 'malvernShieldWinner',
+          'oxfordShieldWinner', 'finalScore', 'bronzeScore',
+          'playerOfTournament', 'highlights', 'standings'
+        ])
+        && isValidId(data.id)
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 16
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.champion is string && data.champion.size() >= 2 && data.champion.size() <= 80
+        && data.runnerUp is string && data.runnerUp.size() >= 2 && data.runnerUp.size() <= 80
+        && data.thirdPlace is string && data.thirdPlace.size() >= 2 && data.thirdPlace.size() <= 80
+        && isOptString(data, 'plateWinner', 80)
+        && isOptString(data, 'christchurchShieldWinner', 80)
+        && isOptString(data, 'malvernShieldWinner', 80)
+        && isOptString(data, 'oxfordShieldWinner', 80)
+        && isOptString(data, 'finalScore', 32)
+        && isOptString(data, 'bronzeScore', 32)
+        && isOptString(data, 'playerOfTournament', 120)
+        && (!('highlights' in data) || (
+          data.highlights is list &&
+          data.highlights.size() <= 20 &&
+          (data.highlights.size() == 0 || data.highlights[0] is string)
+        ))
+        && (!('standings' in data) || (
+          data.standings is list &&
+          data.standings.size() <= 20 &&
+          (data.standings.size() == 0 || data.standings[0] is map)
+        ));
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'id', 'type', 'applicantName', 'preferredShield', 'preferredBoard',
+          'platformHandle', 'contactEmail', 'ownerUid',
+          'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'type', 'applicantName', 'firstName', 'surname',
+          'chessComUsername', 'lichessUsername', 'mainPlatform', 'playedIn2026',
+          'teamPreference2026', 'suggestions', 'teamName', 'preferredShield',
+          'preferredBoard', 'platformHandle', 'estimatedRating', 'contactPhone',
+          'contactEmail', 'notes', 'ownerUid', 'ownerEmail', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.type in ['team', 'player']
+        && data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 80
+        && isOptString(data, 'firstName', 40)
+        && isOptString(data, 'surname', 40)
+        && isOptString(data, 'chessComUsername', 60)
+        && isOptString(data, 'lichessUsername', 60)
+        && (!('mainPlatform' in data) || data.mainPlatform in ['Chess.com', 'Lichess'])
+        && (!('playedIn2026' in data) || data.playedIn2026 in ['Yes', 'No'])
+        && isOptString(data, 'teamPreference2026', 60)
+        && isOptString(data, 'suggestions', 600)
+        && isOptString(data, 'teamName', 80)
+        && data.preferredShield in ['Christchurch', 'Malvern', 'Any']
+        && data.preferredBoard in ['Board 1', 'Board 2', 'Board 3', 'Reserve', 'Full Squad']
+        && data.platformHandle is string && data.platformHandle.size() >= 2 && data.platformHandle.size() <= 80
+        && isOptNumber(data, 'estimatedRating', 300, 3500)
+        && isOptString(data, 'contactPhone', 32)
+        && data.contactEmail is string && data.contactEmail.size() >= 5 && data.contactEmail.size() <= 120
+        && isOptString(data, 'notes', 600)
+        && data.ownerUid is string && data.ownerUid.size() >= 6 && data.ownerUid.size() <= 128
+        && isOptString(data, 'ownerEmail', 120)
+        && data.status in ['pending', 'reviewed', 'approved']
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'week', 'summary', 'body', 'authorName', 'publishedDate', 'featured'])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'week', 'summary', 'body',
+          'authorName', 'publishedDate', 'featured', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.category in ['Matchweek Review', 'Official Notice', 'Player Spotlight', 'Knockout Watch']
+        && data.week is int && data.week >= 0 && data.week <= 20
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 320
+        && data.body is string && data.body.size() >= 5 && data.body.size() <= 4000
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+        && data.publishedDate is string && data.publishedDate.size() >= 4 && data.publishedDate.size() <= 32
+        && data.featured is bool
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidVideoUpdate(data) {
+      return data.keys().hasAll(['id', 'title', 'week', 'category', 'youtubeUrl', 'publishedDate'])
+        && data.keys().hasOnly([
+          'id', 'title', 'week', 'category', 'youtubeUrl',
+          'duration', 'summary', 'publishedDate', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.week is int && data.week >= 0 && data.week <= 20
+        && data.category in ['Weekly Review', 'Match Highlights', 'Rating & TPR Breakdown', 'Tournament Preview']
+        && data.youtubeUrl is string && data.youtubeUrl.size() >= 12 && data.youtubeUrl.size() <= 300
+        && data.youtubeUrl.matches('^https://(www\\.|m\\.)?(youtube\\.com|youtu\\.be)/.*$')
+        && isOptString(data, 'duration', 16)
+        && isOptString(data, 'summary', 320)
+        && data.publishedDate is string && data.publishedDate.size() >= 4 && data.publishedDate.size() <= 32
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 6 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Public Tournament Catalog Collections (Read Public / Admin-Only Writes)
+    // =========================================================================
+    match /leagues/{leagueId} {
+      allow get: if isValidId(leagueId);
+      allow list: if true;
+      allow create: if isValidId(leagueId) && isAdmin() && isValidLeagueConfig(incoming())
+        && incoming().id == leagueId && incoming().updatedAt == request.time;
+      allow update: if isValidId(leagueId) && isAdmin() && isValidLeagueConfig(incoming())
+        && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isValidId(leagueId) && isAdmin();
+    }
+
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId);
+      allow list: if true;
+      allow create: if isValidId(teamId) && isAdmin() && isValidTeam(incoming())
+        && incoming().id == teamId;
+      allow update: if isValidId(teamId) && isAdmin() && isValidTeam(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isValidId(teamId) && isAdmin();
+    }
+
+    match /players/{playerId} {
+      allow get: if isValidId(playerId);
+      allow list: if true;
+      allow create: if isValidId(playerId) && isAdmin() && isValidPlayer(incoming())
+        && incoming().id == playerId
+        && exists(/databases/$(database)/documents/teams/$(incoming().teamId));
+      allow update: if isValidId(playerId) && isAdmin() && isValidPlayer(incoming())
+        && incoming().id == existing().id
+        && exists(/databases/$(database)/documents/teams/$(incoming().teamId));
+      allow delete: if isValidId(playerId) && isAdmin();
+    }
+
+    match /fixtures/{fixtureId} {
+      allow get: if isValidId(fixtureId);
+      allow list: if true;
+      allow create: if isValidId(fixtureId) && isAdmin() && isValidFixture(incoming())
+        && incoming().id == fixtureId
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isValidId(fixtureId) && isAdmin() && isValidFixture(incoming())
+        && incoming().id == existing().id
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow delete: if isValidId(fixtureId) && isAdmin();
+    }
+
+    match /pastSeasons/{seasonId} {
+      allow get: if isValidId(seasonId);
+      allow list: if true;
+      allow create: if isValidId(seasonId) && isAdmin() && isValidPastSeason(incoming())
+        && incoming().id == seasonId;
+      allow update: if isValidId(seasonId) && isAdmin() && isValidPastSeason(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isValidId(seasonId) && isAdmin();
+    }
+
+    match /news/{newsId} {
+      allow get: if isValidId(newsId);
+      allow list: if true;
+      allow create: if isValidId(newsId) && isAdmin() && isValidNewsArticle(incoming())
+        && incoming().id == newsId
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isValidId(newsId) && isAdmin() && isValidNewsArticle(incoming())
+        && incoming().id == existing().id
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow delete: if isValidId(newsId) && isAdmin();
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create: if isValidId(videoId) && isAdmin() && isValidVideoUpdate(incoming())
+        && incoming().id == videoId
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isValidId(videoId) && isAdmin() && isValidVideoUpdate(incoming())
+        && incoming().id == existing().id
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    // =========================================================================
+    // PII-Isolated Collections
+    // =========================================================================
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && (
+        isAdmin() || isOwner(existing().ownerUid)
+      );
+      allow list: if isAdmin() || (
+        isVerifiedUser() && existing().ownerUid == request.auth.uid
+      );
+      allow create: if isValidId(registrationId)
+        && isVerifiedUser()
+        && isValidRegistration(incoming())
+        && incoming().id == registrationId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow update: if isValidId(registrationId)
+        && isAdmin()
+        && isValidRegistration(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+      allow delete: if isValidId(registrationId) && isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminUser(incoming())
+        && incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+  }
+}

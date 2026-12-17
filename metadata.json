@@ -1,0 +1,6 @@
+{
+  "name": "United Chess Championship",
+  "description": "Official 2027 season hub for the United Chess Championship: 8 teams, 14-week double round-robin rapid league, Christchurch & Malvern Shields, K=20 ratings & TPR, and Top-4 knockouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
